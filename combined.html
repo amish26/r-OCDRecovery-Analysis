@@ -1,0 +1,1652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scaling Trust in an Era of Declining Sentiment</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Rajdhani:wght@300;400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.27.0/plotly.min.js"></script>
+<style>
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { background: #080c14 !important; min-height: 100vh; }
+.main-nav {
+  position: sticky; top: 0; z-index: 9999;
+  background: rgba(8,12,20,0.97);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  display: flex; justify-content: center; gap: 0.4rem;
+  padding: 0.85rem 1.5rem; flex-wrap: wrap;
+}
+.main-nav-btn {
+  font-family: 'Rajdhani', sans-serif; font-size: 0.73rem; font-weight: 600;
+  letter-spacing: 0.13em; text-transform: uppercase; padding: 0.48rem 1.2rem;
+  border: 1px solid rgba(255,255,255,0.07); background: transparent;
+  color: rgba(212,207,200,0.45); cursor: pointer; border-radius: 2px;
+  transition: all 0.2s ease; position: relative; overflow: hidden;
+}
+.main-nav-btn::after {
+  content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, #c8e86a, #f0a500, #e8503a);
+  transform: scaleX(0); transition: transform 0.22s ease;
+}
+.main-nav-btn:hover, .main-nav-btn.active {
+  color: #d4cfc8; border-color: rgba(255,255,255,0.18); background: rgba(255,255,255,0.04);
+}
+.main-nav-btn.active::after { transform: scaleX(1); }
+.main-section { display: none !important; }
+.main-section.active { display: block !important; }
+
+
+/* ══ DB ══ */
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #080c14;
+    --surface: #0d1320;
+    --border: rgba(255,255,255,0.07);
+    --trust: #c8e86a;
+    --vader: #e8503a;
+    --trends: #f0a500;
+    --text: #d4cfc8;
+    --muted: rgba(212,207,200,0.45);
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Starfield background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 15% 20%, rgba(200,232,106,0.15) 0%, transparent 100%),
+      radial-gradient(1px 1px at 80% 10%, rgba(240,165,0,0.12) 0%, transparent 100%),
+      radial-gradient(1px 1px at 45% 75%, rgba(232,80,58,0.1) 0%, transparent 100%),
+      radial-gradient(600px 600px at 0% 0%, rgba(200,232,106,0.03) 0%, transparent 70%),
+      radial-gradient(800px 800px at 100% 100%, rgba(232,80,58,0.04) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 3rem 2rem 4rem;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 3rem;
+  }
+
+  header h1 {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300;
+    font-size: clamp(1.8rem, 4vw, 3rem);
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+    background: linear-gradient(135deg, #c8e86a 0%, #f0a500 50%, #e8503a 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 0.6rem;
+  }
+
+  header p {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 1.05rem;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  /* Nav buttons */
+  .nav {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-bottom: 2.5rem;
+    flex-wrap: wrap;
+  }
+
+  .nav-btn {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 0.55rem 1.4rem;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.2s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .nav-btn::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 2px;
+    transform: scaleX(0);
+    transition: transform 0.2s ease;
+  }
+
+  .nav-btn.trust::after  { background: var(--trust); }
+  .nav-btn.vader::after  { background: var(--vader); }
+  .nav-btn.trends::after { background: var(--trends); }
+  .nav-btn.overlay::after { background: linear-gradient(90deg, var(--trust), var(--vader)); }
+
+  .nav-btn:hover, .nav-btn.active {
+    color: var(--text);
+    border-color: rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.04);
+  }
+  .nav-btn.active::after { transform: scaleX(1); }
+  .nav-btn.trust.active  { color: var(--trust); }
+  .nav-btn.vader.active  { color: var(--vader); }
+  .nav-btn.trends.active { color: var(--trends); }
+
+  /* Chart panel */
+  .chart-panel {
+    display: none;
+    animation: fadeIn 0.35s ease;
+  }
+  .chart-panel.active { display: block; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .chart-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.5rem;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+  }
+
+  .chart-label {
+    font-size: 0.72rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 1.2rem;
+    padding: 0 0.5rem;
+  }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    gap: 2rem;
+    justify-content: center;
+    margin-top: 1.4rem;
+    flex-wrap: wrap;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .legend-dot {
+    width: 24px;
+    height: 2px;
+    border-radius: 1px;
+  }
+
+  /* Annotation footer */
+  .annotation {
+    text-align: center;
+    margin-top: 1rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    color: rgba(212,207,200,0.3);
+    text-transform: uppercase;
+  }
+
+/* ══ RNG ══ */
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #080c14;
+    --surface: #0d1320;
+    --border: rgba(255,255,255,0.07);
+    --text: #d4cfc8;
+    --muted: rgba(212,207,200,0.45);
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(600px 600px at 20% 20%, rgba(200,232,106,0.025) 0%, transparent 70%),
+      radial-gradient(800px 800px at 80% 80%, rgba(232,80,58,0.03) 0%, transparent 70%),
+      radial-gradient(400px 400px at 60% 30%, rgba(147,112,219,0.02) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 820px;
+    padding: 3rem 2rem 4rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 0.6rem;
+  }
+
+  header h1 {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    letter-spacing: 0.04em;
+    background: linear-gradient(135deg, #c8e86a 0%, #9370db 50%, #e8503a 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  header p {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 1rem;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+    margin-top: 0.3rem;
+  }
+
+  .nav {
+    display: flex;
+    gap: 0.4rem;
+    margin: 2rem 0 0.5rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .nav-btn {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 0.5rem 1.2rem;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.25s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .nav-btn::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, #9370db, #c8e86a);
+    transform: scaleX(0);
+    transition: transform 0.25s ease;
+  }
+
+  .nav-btn:hover, .nav-btn.active {
+    color: var(--text);
+    border-color: rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.04);
+  }
+  .nav-btn.active::after { transform: scaleX(1); }
+
+  .chart-container {
+    position: relative;
+    width: 100%;
+    max-width: 500px;
+    aspect-ratio: 1;
+    margin: 0.5rem auto 0;
+  }
+
+  #ring-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .center-label {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+
+  .center-period {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.4rem;
+    font-weight: 300;
+    color: rgba(212,207,200,0.9);
+    letter-spacing: 0.05em;
+    display: block;
+  }
+
+  .center-count {
+    font-size: 0.66rem;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: block;
+    margin-top: 0.2rem;
+    line-height: 1.6;
+  }
+
+  #tooltip {
+    position: fixed;
+    background: #111827;
+    border: 1px solid rgba(255,255,255,0.13);
+    border-radius: 3px;
+    padding: 0.45rem 0.75rem;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.82rem;
+    color: #d4cfc8;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    z-index: 100;
+    line-height: 1.55;
+    white-space: nowrap;
+  }
+
+  #tooltip b { color: #fff; }
+
+  .legend-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.5rem 1.2rem;
+    margin-top: 1.2rem;
+    width: 100%;
+    max-width: 560px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.73rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .legend-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .annotation {
+    margin-top: 1.4rem;
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    color: rgba(212,207,200,0.25);
+    text-transform: uppercase;
+    text-align: center;
+    line-height: 1.7;
+  }
+
+/* ══ CNT ══ */
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #080c14;
+    --surface: #0d1320;
+    --border: rgba(255,255,255,0.07);
+    --text: #d4cfc8;
+    --muted: rgba(212,207,200,0.45);
+    --accent: #c8e86a;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem 1.5rem;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(600px 600px at 10% 50%, rgba(200,232,106,0.025) 0%, transparent 70%),
+      radial-gradient(600px 600px at 90% 50%, rgba(232,80,58,0.025) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 860px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2rem;
+  }
+
+  header {
+    text-align: center;
+  }
+
+  header h2 {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300;
+    font-size: clamp(1.4rem, 3vw, 2rem);
+    letter-spacing: 0.06em;
+    color: var(--text);
+  }
+
+  header p {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 0.9rem;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+    margin-top: 0.3rem;
+  }
+
+  /* Cards row */
+  .cards {
+    display: flex;
+    gap: 0.75rem;
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .card {
+    flex: 1;
+    min-width: 130px;
+    max-width: 160px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 1.4rem 1rem 1.2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.25s, transform 0.25s;
+  }
+
+  .card:hover {
+    border-color: rgba(255,255,255,0.15);
+    transform: translateY(-3px);
+  }
+
+  .card-period {
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .card-number {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 3rem;
+    font-weight: 300;
+    line-height: 1;
+    color: var(--text);
+    letter-spacing: -0.02em;
+  }
+
+  .card-label {
+    font-size: 0.63rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .card-delta {
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    margin-top: 0.1rem;
+    opacity: 0.75;
+  }
+
+  .cards-wrapper {
+    position: relative;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* Paragraph */
+  .paragraph-block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 2px solid rgba(200,232,106,0.35);
+    border-radius: 3px;
+    padding: 1.6rem 2rem;
+    max-width: 720px;
+    width: 100%;
+  }
+
+  .paragraph-block p {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.08rem;
+    line-height: 1.85;
+    color: rgba(212,207,200,0.85);
+    letter-spacing: 0.01em;
+  }
+
+  .paragraph-block p b {
+    color: var(--text);
+    font-weight: 400;
+  }
+
+  .annotation {
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    color: rgba(212,207,200,0.22);
+    text-transform: uppercase;
+    text-align: center;
+  }
+
+/* ══ CONC ══ */
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #080c14;
+    --surface: #0d1320;
+    --border: rgba(255,255,255,0.07);
+    --text: #d4cfc8;
+    --muted: rgba(212,207,200,0.45);
+    --trust: #c8e86a;
+    --vader: #e8503a;
+    --trends: #f0a500;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 3.5rem 1.5rem 5rem;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(700px 700px at 0% 100%, rgba(200,232,106,0.025) 0%, transparent 70%),
+      radial-gradient(700px 700px at 100% 0%, rgba(232,80,58,0.03) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 780px;
+    display: flex;
+    flex-direction: column;
+    gap: 2.2rem;
+  }
+
+  /* Header */
+  header {
+    text-align: center;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  header h2 {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300;
+    font-size: clamp(1.8rem, 4vw, 2.6rem);
+    letter-spacing: 0.04em;
+    background: linear-gradient(135deg, #c8e86a 0%, #f0a500 55%, #e8503a 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  header p {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 0.95rem;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+    margin-top: 0.35rem;
+  }
+
+  /* Key findings row */
+  .findings {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+  }
+
+  .finding-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 1.2rem 1rem 1.1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .finding-card .fc-label {
+    font-size: 0.62rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .finding-card .fc-value {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.75rem;
+    font-weight: 300;
+    line-height: 1.1;
+  }
+
+  .finding-card .fc-desc {
+    font-size: 0.72rem;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  /* Divider label */
+  .section-label {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    font-size: 0.65rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: rgba(212,207,200,0.25);
+  }
+
+  .section-label::before,
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Prose blocks */
+  .prose-block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 1.8rem 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+  }
+
+  .prose-block p {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.07rem;
+    line-height: 1.88;
+    color: rgba(212,207,200,0.85);
+    letter-spacing: 0.01em;
+  }
+
+  .prose-block p b {
+    color: var(--text);
+    font-weight: 400;
+  }
+
+  /* Pull quote */
+  .pull-quote {
+    border-left: 2px solid rgba(240,165,0,0.4);
+    padding: 0.6rem 0 0.6rem 1.4rem;
+    margin: 0.2rem 0;
+  }
+
+  .pull-quote p {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 1.08rem;
+    color: rgba(240,165,0,0.8) !important;
+    line-height: 1.7;
+  }
+
+  /* Warning block */
+  .warning-block {
+    background: rgba(232,80,58,0.05);
+    border: 1px solid rgba(232,80,58,0.18);
+    border-left: 2px solid rgba(232,80,58,0.5);
+    border-radius: 3px;
+    padding: 1.4rem 1.8rem;
+  }
+
+  .warning-block .wb-label {
+    font-size: 0.62rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: rgba(232,80,58,0.6);
+    margin-bottom: 0.6rem;
+  }
+
+  .warning-block p {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.05rem;
+    line-height: 1.85;
+    color: rgba(212,207,200,0.8);
+  }
+
+  .warning-block p b {
+    color: rgba(232,80,58,0.9);
+    font-weight: 400;
+  }
+
+  /* Closing statement */
+  .closing {
+    text-align: center;
+    padding: 1.6rem 1rem;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .closing p {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.15rem;
+    font-style: italic;
+    line-height: 1.85;
+    color: rgba(212,207,200,0.7);
+    max-width: 620px;
+    margin: 0 auto;
+  }
+
+  .annotation {
+    font-size: 0.67rem;
+    letter-spacing: 0.1em;
+    color: rgba(212,207,200,0.2);
+    text-transform: uppercase;
+    text-align: center;
+  }
+
+  .apa-btn {
+    display: block;
+    width: 100%;
+    max-width: 780px;
+    padding: 1.1rem 2rem;
+    background: #ffffff;
+    color: #0d1320;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-align: center;
+    text-decoration: none;
+    border-radius: 999px;
+    transition: background 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.35);
+  }
+
+  .apa-btn:hover {
+    background: #f0f0f0;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.45);
+  }
+
+  .apa-btn:active {
+    transform: translateY(0);
+  }
+
+  @media (max-width: 560px) {
+    .findings { grid-template-columns: 1fr 1fr; }
+    .findings .finding-card:last-child { grid-column: span 2; }
+    .prose-block { padding: 1.4rem 1.2rem; }
+  }
+
+</style>
+</head>
+<body>
+<nav class="main-nav">
+  <button class="main-nav-btn" onclick="showSection('dashboard', this)">Scaling Trust in an Era of Declining Sentiment</button><button class="main-nav-btn" onclick="showSection('rings', this)">Emotions Through Rings</button><button class="main-nav-btn" onclick="showSection('counts', this)">Reddit Post Volume</button><button class="main-nav-btn" onclick="showSection('conclusion', this)">Conclusion</button>
+</nav>
+
+<div id="section-dashboard" class="main-section active">
+<div class="container">
+
+  <header>
+    <h1>Scaling Trust in an Era of Declining Sentiment</h1>
+    <p>The Paradox of Growing AI Trust Amidst Distress</p>
+  </header>
+
+  <nav class="nav">
+    <button class="nav-btn overlay active" onclick="db_showPanel('overlay', this)">Combined View</button>
+    <button class="nav-btn trust"   onclick="db_showPanel('trust', this)">NRC Trust</button>
+    <button class="nav-btn vader"   onclick="db_showPanel('vader', this)">VADER Sentiment</button>
+    <button class="nav-btn trends"  onclick="db_showPanel('trends', this)">Google Trends</button>
+  </nav>
+
+  <!-- COMBINED OVERLAY -->
+  <div id="panel-overlay" class="chart-panel active">
+    <div class="chart-wrap">
+      <div id="chart-overlay" style="height:480px;"></div>
+    </div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--trust);"></div>NRC Trust %</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--vader);"></div>VADER Compound</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--trends); opacity:0.6;"></div>Google Trends (context)</div>
+    </div>
+    <p class="annotation">Google Trends bars serve as contextual backdrop · Reddit keyword corpus</p>
+  </div>
+
+  <!-- NRC TRUST -->
+  <div id="panel-trust" class="chart-panel">
+    <div class="chart-wrap">
+      <div id="chart-trust" style="height:420px;"></div>
+    </div>
+    <p class="annotation">Trust ratio = trust-coded items / total NRC-coded items per period</p>
+  </div>
+
+  <!-- VADER -->
+  <div id="panel-vader" class="chart-panel">
+    <div class="chart-wrap">
+      <div id="chart-vader" style="height:420px;"></div>
+    </div>
+    <p class="annotation">VADER compound score ranges from −1 (most negative) to +1 (most positive)</p>
+  </div>
+
+  <!-- GOOGLE TRENDS -->
+  <div id="panel-trends" class="chart-panel">
+    <div class="chart-wrap">
+      <div id="chart-trends" style="height:420px;"></div>
+    </div>
+    <p class="annotation">Google Trends relative search interest for "ChatGPT" · Scaled 0–100</p>
+  </div>
+
+</div>
+</div>
+
+<div id="section-rings" class="main-section">
+<div class="container">
+
+  <header>
+    <h1>Emotions Through Rings</h1>
+    <p>NRC Emotion Lexicon · Reddit Corpus</p>
+  </header>
+
+  <nav class="nav">
+    <button class="nav-btn active" onclick="rng_morph(0,this)">2023</button>
+    <button class="nav-btn" onclick="rng_morph(1,this)">H1 2024</button>
+    <button class="nav-btn" onclick="rng_morph(2,this)">H2 2024</button>
+    <button class="nav-btn" onclick="rng_morph(3,this)">H1 2025</button>
+    <button class="nav-btn" onclick="rng_morph(4,this)">H2 2025</button>
+  </nav>
+
+  <div class="chart-container">
+    <canvas id="ring-canvas"></canvas>
+    <div class="center-label" id="center-label">
+      <span class="center-period" id="center-period">2023</span>
+      <span class="center-count" id="center-count">210 NRC-coded<br>instances</span>
+    </div>
+  </div>
+
+  <div class="legend-grid" id="legend-grid"></div>
+
+  <p class="annotation">
+    Values shown as % of total NRC-coded instances per period<br>
+    Hover over segments for exact instance counts · Post counts vary significantly by period
+  </p>
+
+</div>
+
+<div id="tooltip"></div>
+</div>
+
+<div id="section-counts" class="main-section">
+<div class="container">
+
+  <header>
+    <h2>Reddit Post Volume Over Time</h2>
+    <p>Posts containing AI-related keywords · NRC-coded corpus</p>
+  </header>
+
+  <div class="cards-wrapper">
+    <div class="cards" id="cards"></div>
+  </div>
+
+  <div class="paragraph-block">
+    <p>
+      Online forums are an increasingly popular platform for people with mental health
+      conditions like obsessive-compulsive disorder (OCD) to exchange ideas and gather peer
+      support. r/OCDRecovery is one such forum with over 25,000 users and at least 50 new
+      posts per day. Platforms like r/OCDRecovery may be more likely to attract people with
+      OCD who are younger, more digitally active, and cannot access traditional clinical
+      treatment due to stigma or resource constraints — thus, these users align with the
+      demographic that may be most inclined to cope with GenAI. This exploratory study
+      analyzed naturally emerging data to illustrate the attitudes of people with OCD
+      towards GenAI coping.
+    </p>
+    <br>
+    <p>
+      All items with keywords were extracted and considered. Exclusion criteria included
+      non-English texts and keywords that were part of a bigger non-related word (e.g. "ai"
+      in "again"). The following keywords were queried in r/OCDRecovery: <b>'AI', 'artificial
+      intelligence', 'bot', 'ChatGPT', 'generative AI', 'LLM', 'machine learning', 'GPT',
+      'chatbot', 'Gemini', 'DeepSeek', 'Perplexity', 'Claude', 'GBT', 'Grok', 'Copilot',
+      'Midjourney'</b>
+    </p>
+    <br>
+    <p>
+      The dataset begins modestly with just <b>7 posts</b> captured in 2023, a period when
+      discourse around AI tools like ChatGPT was still forming in niche communities. By the
+      first half of 2024, that figure remained limited at <b>8 posts</b>. The second half of
+      2024 marked an inflection point, with <b>19 posts</b> — more than double the prior
+      period — as public awareness of generative AI accelerated alongside major product
+      launches and mainstream media coverage. The most dramatic growth came in 2025: the
+      first half alone produced <b>110 posts</b>, a nearly sixfold increase, and the second
+      half reached <b>157 posts</b>, representing a <b>22-fold growth</b> from the dataset's
+      starting point. This surge reflects a broader cultural shift; AI is no longer a niche
+      topic but a subject of sustained, high-volume public conversation, making later periods
+      far more statistically robust.
+    </p>
+  </div>
+
+  <p class="annotation">Post counts reflect items matching keyword criteria · Not total subreddit volume</p>
+
+</div>
+</div>
+
+<div id="section-conclusion" class="main-section">
+<div class="container">
+
+  <header>
+    <h2>Conclusion</h2>
+    <p>What the data reveal — and why it matters</p>
+  </header>
+
+  <!-- Key findings snapshot -->
+  <div class="findings">
+    <div class="finding-card">
+      <span class="fc-label">Post growth</span>
+      <span class="fc-value" style="color: var(--trust);">22×</span>
+      <span class="fc-desc">increase in AI-related posts from 2023 to H2 2025, signaling a rapid shift in community discourse</span>
+    </div>
+    <div class="finding-card">
+      <span class="fc-label">NRC Trust trend</span>
+      <span class="fc-value" style="color: var(--trends);">↑ Rising</span>
+      <span class="fc-desc">trust-coded instances grew from 11.9% to 14.4% of NRC instances, even as raw sentiment fluctuated</span>
+    </div>
+    <div class="finding-card">
+      <span class="fc-label">VADER sentiment</span>
+      <span class="fc-value" style="color: var(--vader);">Mixed</span>
+      <span class="fc-desc">peaked positive in H2 2024 (+0.53) but declined through 2025, ending at +0.18 — cautiously optimistic</span>
+    </div>
+  </div>
+
+  <div class="section-label">Synthesis</div>
+
+  <!-- Main conclusion prose -->
+  <div class="prose-block">
+    <p>
+      This study set out to explore what conversations in the OCD online community reveal
+      about trust, sentiment, and growing reliance on GenAI tools. The data tell a nuanced
+      story. On one hand, <b>volume alone speaks to urgency</b>: a 22-fold increase in
+      AI-related posts over roughly two years suggests that GenAI has moved from a peripheral
+      curiosity to a central topic of discussion within this community. The parallel rise in
+      Google Trends data for "ChatGPT" queries confirms this is part of a cultural shift in
+      how people relate to AI tools.
+    </p>
+    <p>
+      What is perhaps most striking is the <b>divergence between trust and sentiment</b>.
+      NRC-coded trust rose steadily across all five periods, indicating that the community's
+      orientation toward AI became increasingly positive over time. Yet VADER compound
+      sentiment — a broader measure of emotional tone — peaked in H2 2024 and declined
+      notably through 2025. This gap suggests that users may hold <b>growing confidence in AI
+      as a tool</b> while simultaneously expressing more complex, ambivalent, or even
+      distressed emotions in the surrounding conversation. Trust and positivity, it appears,
+      are not the same thing.
+    </p>
+
+    <div class="pull-quote">
+      <p>Trust in AI remained stable as emotional sentiment grew more complicated. This is a
+      paradox that warrants careful attention from clinicians.</p>
+    </div>
+
+    <p>
+      The NRC emotion rings further illuminate this complexity. Across all periods, <b>positive
+      and trust emotions consistently dominated</b>, but fear, sadness, and anticipation
+      remained persistent undercurrents, particularly in the more data-rich 2025 periods.
+      This emotional profile is consistent with what one might expect from a community
+      navigating a novel coping tool: hope and curiosity coexisting with uncertainty and
+      apprehension.
+    </p>
+  </div>
+
+  <div class="section-label">Clinical Context</div>
+
+  <!-- Warning / clinical block -->
+  <div class="warning-block">
+    <div class="wb-label">Health Advisory Context</div>
+    <p>
+      People with OCD may use general-purpose, consumer-facing generative AI tools to cope
+      with symptoms, given the accessibility and recent popularity of these tools. GenAI may
+      seem especially appealing among marginalized patient populations who face barriers to
+      clinical treatment, such as cultural stigma, lack of financial resources, or mental
+      health deserts. However, <b>their use carries significant clinical risk</b>. The American
+      Psychological Association has issued a health advisory strongly discouraging GenAI
+      coping, noting that these tools have not been trained in therapeutic frameworks, are
+      prone to generating misinformation, and may feed unhealthy delusions or dependencies.
+      People with OCD may be <b>especially vulnerable</b> to these harms: the constant
+      availability of chatbots risks trapping users in cycles of compulsive disclosure and
+      reassurance-seeking, potentially aggravating the very condition they seek relief from.
+    </p>
+  </div>
+
+  <div class="section-label">Implications</div>
+
+  <div class="prose-block">
+    <p>
+      The findings of this study carry relevance beyond academic curiosity. The community
+      examined here — people with OCD seeking peer support online — represents precisely the
+      population most likely to turn to GenAI in the absence of accessible clinical care. The
+      steady rise in both post volume and trust-coded language suggests that <b>this coping
+      behavior is not hypothetical</b>; it is already underway and growing. Future research
+      should examine the specific ways in which GenAI is being used.
+    </p>
+  </div>
+
+  <div class="closing">
+    <p>
+      As AI becomes woven into the everyday lives of people managing mental health conditions,
+      understanding the needs of these communities is a clinical and ethical imperative.
+    </p>
+  </div>
+
+  <p class="annotation">Based on naturally emerging data from r/OCDRecovery · NRC Emotion Lexicon · VADER Sentiment Analysis · Google Trends</p>
+
+  <a
+    href="https://www.apa.org/topics/artificial-intelligence-machine-learning/health-advisory-chatbots-wellness-apps"
+    target="_blank"
+    rel="noopener noreferrer"
+    class="apa-btn"
+  >APA GenAI Advisory</a>
+
+</div>
+</div>
+
+<script>
+
+function showSection(id, btn) {
+  document.querySelectorAll('.main-section').forEach(function(s) { s.classList.remove('active'); });
+  document.querySelectorAll('.main-nav-btn').forEach(function(b) { b.classList.remove('active'); });
+  document.getElementById('section-' + id).classList.add('active');
+  btn.classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  setTimeout(function() {
+    window.dispatchEvent(new Event('resize'));
+    if (id === 'rings' && typeof rng_resize === 'function') rng_resize();
+  }, 80);
+}
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelector('.main-nav-btn').classList.add('active');
+});
+
+
+// ══ DB ══
+const labels = ['Late 2023', 'H1 2024', 'H2 2024', 'H1 2025', 'H2 2025'];
+
+// Data
+const trustRaw   = [25/210, 22/111, 78/515, 350/2356, 569/3965].map(v => +(v*100).toFixed(2));
+const vader      = [-0.0034, 0.333738, 0.526253, 0.365716, 0.1782];
+const trends     = [20.1667, 25.5, 33.333, 65.333, 83.333];
+
+// Shared axis / layout defaults
+const bgColor  = '#0d1320';
+const gridColor = 'rgba(255,255,255,0.05)';
+const fontColor = 'rgba(212,207,200,0.6)';
+
+const baseLayout = {
+  paper_bgcolor: bgColor,
+  plot_bgcolor:  bgColor,
+  font: { family: 'Rajdhani, sans-serif', color: fontColor, size: 12 },
+  margin: { t: 30, b: 60, l: 60, r: 60 },
+  xaxis: {
+    tickfont: { size: 11, color: fontColor },
+    gridcolor: gridColor,
+    linecolor: 'rgba(255,255,255,0.1)',
+    tickcolor: 'rgba(255,255,255,0.1)',
+  },
+  hovermode: 'x unified',
+  hoverlabel: {
+    bgcolor: '#111827',
+    bordercolor: 'rgba(255,255,255,0.15)',
+    font: { family: 'Rajdhani, sans-serif', size: 13, color: '#d4cfc8' }
+  },
+  legend: { bgcolor: 'transparent', font: { color: fontColor } }
+};
+
+function db_yAxis(title, color) {
+  return {
+    title: { text: title, font: { color, size: 11 }, standoff: 10 },
+    tickfont: { color, size: 11 },
+    gridcolor: gridColor,
+    linecolor: 'rgba(255,255,255,0.08)',
+    zerolinecolor: 'rgba(255,255,255,0.1)',
+  };
+}
+
+// ── COMBINED OVERLAY ────────────────────────────────────────────────
+const trendsBars = {
+  x: labels, y: trends,
+  type: 'bar',
+  name: 'Google Trends',
+  yaxis: 'y3',
+  marker: {
+    color: trends.map(v => `rgba(240,165,0,${0.12 + v/trends[trends.length-1]*0.22})`),
+    line: { width: 0 }
+  },
+  hovertemplate: 'Google Trends: <b>%{y:.1f}</b><extra></extra>',
+  showlegend: true
+};
+
+const trustLine = {
+  x: labels, y: trustRaw,
+  type: 'scatter', mode: 'lines+markers',
+  name: 'NRC Trust %',
+  yaxis: 'y',
+  line: { color: '#c8e86a', width: 2.5, shape: 'spline', smoothing: 0.8 },
+  marker: { color: '#c8e86a', size: 7, symbol: 'circle',
+            line: { color: '#080c14', width: 1.5 } },
+  fill: 'tozeroy',
+  fillcolor: 'rgba(200,232,106,0.05)',
+  hovertemplate: 'NRC Trust: <b>%{y:.2f}%</b><extra></extra>'
+};
+
+const vaderLine = {
+  x: labels, y: vader,
+  type: 'scatter', mode: 'lines+markers',
+  name: 'VADER Compound',
+  yaxis: 'y2',
+  line: { color: '#e8503a', width: 2.5, shape: 'spline', smoothing: 0.8 },
+  marker: { color: '#e8503a', size: 7, symbol: 'circle',
+            line: { color: '#080c14', width: 1.5 } },
+  fill: 'tozeroy',
+  fillcolor: 'rgba(232,80,58,0.07)',
+  hovertemplate: 'VADER: <b>%{y:.4f}</b><extra></extra>'
+};
+
+const overlayLayout = {
+  ...baseLayout,
+  margin: { t: 30, b: 60, l: 60, r: 60 },
+  xaxis: { ...baseLayout.xaxis, tickvals: labels, ticktext: labels },
+  yaxis: {
+    ...db_yAxis('NRC Trust (%)', 'rgba(200,232,106,0.7)'),
+    side: 'left',
+    range: [0, Math.max(...trustRaw) * 1.4],
+  },
+  yaxis2: {
+    ...db_yAxis('VADER Compound', 'rgba(232,80,58,0.7)'),
+    overlaying: 'y', side: 'right',
+    range: [-0.25, 0.85],
+    showgrid: false,
+  },
+  yaxis3: {
+    overlaying: 'y', side: 'right',
+    range: [0, trends[trends.length-1] * 3.5],
+    showgrid: false, showticklabels: false, title: ''
+  },
+  legend: {
+    x: 0.02, y: 0.98, bgcolor: 'rgba(8,12,20,0.7)',
+    bordercolor: 'rgba(255,255,255,0.08)', borderwidth: 1,
+    font: { color: 'rgba(212,207,200,0.65)', size: 11 }
+  },
+  barmode: 'overlay',
+};
+
+Plotly.newPlot('chart-overlay', [trendsBars, trustLine, vaderLine], overlayLayout, {
+  displayModeBar: false, responsive: true
+});
+
+
+// ── NRC TRUST ────────────────────────────────────────────────────────
+const trustSingle = {
+  x: labels, y: trustRaw,
+  type: 'scatter', mode: 'lines+markers',
+  name: 'NRC Trust %',
+  line: { color: '#c8e86a', width: 3, shape: 'spline', smoothing: 0.85 },
+  marker: { color: '#c8e86a', size: 9, symbol: 'circle',
+            line: { color: '#080c14', width: 2 } },
+  fill: 'tozeroy',
+  fillcolor: 'rgba(200,232,106,0.08)',
+  hovertemplate: '<b>%{x}</b><br>Trust ratio: <b>%{y:.2f}%</b><extra></extra>',
+  showlegend: false
+};
+
+const trustLayout = {
+  ...baseLayout,
+  xaxis: { ...baseLayout.xaxis, type: 'category' },
+  yaxis: {
+    ...db_yAxis('Trust Ratio (%)', 'rgba(200,232,106,0.75)'),
+    range: [0, Math.max(...trustRaw) * 1.35],
+  },
+  shapes: [{
+    type: 'line', x0: labels[0], x1: labels[labels.length-1],
+    y0: 0, y1: 0,
+    line: { color: 'rgba(255,255,255,0.1)', width: 1, dash: 'dot' }
+  }]
+};
+
+Plotly.newPlot('chart-trust', [trustSingle], trustLayout, {
+  displayModeBar: false, responsive: true
+});
+
+
+// ── VADER SENTIMENT ──────────────────────────────────────────────────
+const vaderColors = vader.map(v => v >= 0 ? 'rgba(232,80,58,0.75)' : 'rgba(130,60,180,0.75)');
+
+const vaderBars = {
+  x: labels, y: vader,
+  type: 'bar',
+  name: 'VADER',
+  marker: { color: vaderColors, line: { width: 0 } },
+  hovertemplate: '<b>%{x}</b><br>Compound: <b>%{y:.4f}</b><extra></extra>',
+  showlegend: false
+};
+
+const vaderSingleLine = {
+  x: labels, y: vader,
+  type: 'scatter', mode: 'lines+markers',
+  name: 'Trend',
+  line: { color: '#e8503a', width: 2, shape: 'spline', smoothing: 0.8, dash: 'dot' },
+  marker: { color: '#e8503a', size: 6 },
+  hoverinfo: 'skip',
+  showlegend: false
+};
+
+const vaderLayout = {
+  ...baseLayout,
+  xaxis: { ...baseLayout.xaxis, type: 'category' },
+  yaxis: {
+    ...db_yAxis('VADER Compound Score', 'rgba(232,80,58,0.75)'),
+    range: [-0.22, 0.7],
+    zeroline: true,
+    zerolinecolor: 'rgba(255,255,255,0.2)',
+    zerolinewidth: 1,
+  }
+};
+
+Plotly.newPlot('chart-vader', [vaderBars, vaderSingleLine], vaderLayout, {
+  displayModeBar: false, responsive: true
+});
+
+
+// ── GOOGLE TRENDS ────────────────────────────────────────────────────
+const trendFill = trends.map((v, i) => {
+  const t = i / (trends.length - 1);
+  const r = Math.round(200 + t * 40);
+  const g = Math.round(165 - t * 80);
+  const b = 0;
+  return `rgba(${r},${g},${b},0.8)`;
+});
+
+const trendsBar = {
+  x: labels, y: trends,
+  type: 'bar',
+  name: 'Search Interest',
+  marker: { color: trendFill, line: { width: 0 } },
+  hovertemplate: '<b>%{x}</b><br>Search interest: <b>%{y:.1f}</b><extra></extra>',
+  showlegend: false
+};
+
+const trendsLine = {
+  x: labels, y: trends,
+  type: 'scatter', mode: 'lines+markers',
+  line: { color: '#f0a500', width: 2.5, shape: 'spline', smoothing: 0.8 },
+  marker: { color: '#f0a500', size: 7, line: { color: '#080c14', width: 1.5 } },
+  hoverinfo: 'skip',
+  showlegend: false
+};
+
+const trendsLayout = {
+  ...baseLayout,
+  xaxis: { ...baseLayout.xaxis, type: 'category' },
+  yaxis: {
+    ...db_yAxis('Relative Search Interest', 'rgba(240,165,0,0.75)'),
+    range: [0, 100],
+  }
+};
+
+Plotly.newPlot('chart-trends', [trendsBar, trendsLine], trendsLayout, {
+  displayModeBar: false, responsive: true
+});
+
+
+// ── NAVIGATION ───────────────────────────────────────────────────────
+function db_showPanel(id, btn) {
+  document.querySelectorAll('.chart-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ══ RNG ══
+const periods    = ['2023', 'H1 2024', 'H2 2024', 'H1 2025', 'H2 2025'];
+const totals     = [210, 111, 515, 2356, 3965];
+
+const emotions = ['Positive','Negative','Anger','Sadness','Trust','Fear','Joy','Anticipation','Disgust','Surprise'];
+
+const raw = {
+  Positive:     [40,  28, 121, 543, 796],
+  Negative:     [36,  12,  57, 336, 633],
+  Anger:        [15,   6,  37, 144, 294],
+  Sadness:      [18,   7,  29, 185, 309],
+  Trust:        [25,  22,  78, 350, 569],
+  Fear:         [19,   8,  41, 215, 408],
+  Joy:          [18,   7,  48, 189, 252],
+  Anticipation: [21,  11,  54, 213, 347],
+  Disgust:      [13,   7,  28,  88, 188],
+  Surprise:     [ 5,   3,  22,  93, 169],
+};
+
+const colors = {
+  Positive:     '#c8e86a',
+  Negative:     '#e8503a',
+  Anger:        '#ff6b35',
+  Sadness:      '#5b8dee',
+  Trust:        '#f0d060',
+  Fear:         '#9370db',
+  Joy:          '#50e3c2',
+  Anticipation: '#f5a623',
+  Disgust:      '#b06ab3',
+  Surprise:     '#76e4f7',
+};
+
+// ── LEGEND ────────────────────────────────────────────────────────────
+const legendGrid = document.getElementById('legend-grid');
+emotions.forEach(e => {
+  const div = document.createElement('div');
+  div.className = 'legend-item';
+  div.innerHTML = `<div class="legend-swatch" style="background:${colors[e]};"></div>${e}`;
+  legendGrid.appendChild(div);
+});
+
+// ── CANVAS ────────────────────────────────────────────────────────────
+const canvas  = document.getElementById('ring-canvas');
+const ctx     = canvas.getContext('2d');
+const tooltip = document.getElementById('tooltip');
+let DPR = window.devicePixelRatio || 1;
+
+function rng_resize() {
+  DPR = window.devicePixelRatio || 1;
+  const size = canvas.parentElement.clientWidth;
+  canvas.width  = size * DPR;
+  canvas.height = size * DPR;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.scale(DPR, DPR);
+  rng_drawRing(currentAngles);
+}
+window.addEventListener('resize', rng_resize);
+
+// ── ANGLES ────────────────────────────────────────────────────────────
+// Returns array of {start, sweep, midAngle} for each emotion
+function rng_computeAngles(periodIdx) {
+  const vals = emotions.map(e => raw[e][periodIdx] / totals[periodIdx]);
+  const total = vals.reduce((a,b) => a+b, 0);
+  let cursor = -Math.PI / 2;
+  return vals.map(v => {
+    const sweep = (v / total) * Math.PI * 2;
+    const start = cursor;
+    cursor += sweep;
+    return { start, sweep };
+  });
+}
+
+// ── DRAW ──────────────────────────────────────────────────────────────
+function rng_drawRing(angles, highlight = -1) {
+  const size   = canvas.width / DPR;
+  ctx.clearRect(0, 0, size, size);
+
+  const cx     = size / 2;
+  const cy     = size / 2;
+  const outerR = size * 0.44;
+  const innerR = size * 0.27;
+  const gap    = 0.014;
+
+  emotions.forEach((e, i) => {
+    const { start, sweep } = angles[i];
+    if (sweep < 0.002) return;
+
+    const hovered   = highlight === i;
+    const expand    = hovered ? size * 0.022 : 0;
+    const innerShrink = hovered ? size * 0.01 : 0;
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, outerR + expand,      start + gap/2, start + sweep - gap/2);
+    ctx.arc(cx, cy, innerR - innerShrink, start + sweep - gap/2, start + gap/2, true);
+    ctx.closePath();
+
+    if (hovered) {
+      ctx.shadowColor = colors[e];
+      ctx.shadowBlur  = 22;
+    } else {
+      ctx.shadowBlur = 0;
+    }
+
+    ctx.fillStyle   = colors[e];
+    ctx.globalAlpha = hovered ? 1.0 : 0.8;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur  = 0;
+
+    ctx.strokeStyle = '#080c14';
+    ctx.lineWidth   = 1.8;
+    ctx.stroke();
+  });
+}
+
+// ── SMOOTH MORPH ─────────────────────────────────────────────────────
+let currentAngles = rng_computeAngles(0);
+let currentPeriod = 0;
+let animFrame     = null;
+
+function rng_ease(t) {
+  // Smooth cubic rng_ease in-out
+  return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2,3)/2;
+}
+
+function rng_lerp(a, b, t) { return a + (b - a) * t; }
+
+function rng_lerpAngles(from, to, t) {
+  return from.map((a, i) => ({
+    start: rng_lerp(a.start, to[i].start, t),
+    sweep: rng_lerp(a.sweep, to[i].sweep, t),
+  }));
+}
+
+function rng_animateTo(target, duration = 750) {
+  if (animFrame) cancelAnimationFrame(animFrame);
+  const from      = currentAngles.map(a => ({ ...a }));
+  const startTime = performance.now();
+
+  function rng_step(now) {
+    const t = Math.min((now - startTime) / duration, 1);
+    currentAngles = rng_lerpAngles(from, target, rng_ease(t));
+    rng_drawRing(currentAngles, hoveredSlice);
+    if (t < 1) animFrame = requestAnimationFrame(rng_step);
+  }
+  animFrame = requestAnimationFrame(rng_step);
+}
+
+// ── HOVER ─────────────────────────────────────────────────────────────
+let hoveredSlice = -1;
+
+function rng_getSliceAt(mx, my) {
+  const size   = canvas.width / DPR;
+  const rect   = canvas.getBoundingClientRect();
+  const x      = mx - rect.left - size/2;
+  const y      = my - rect.top  - size/2;
+  const dist   = Math.sqrt(x*x + y*y);
+  const outerR = size * 0.44 + size * 0.025;
+  const innerR = size * 0.27 - size * 0.01;
+
+  if (dist < innerR || dist > outerR) return -1;
+
+  // angle from top (-π/2), going clockwise
+  let angle = Math.atan2(y, x) + Math.PI/2;
+  if (angle < 0) angle += Math.PI * 2;
+
+  let cursor = 0;
+  for (let i = 0; i < emotions.length; i++) {
+    const sweep = currentAngles[i].sweep;
+    if (angle >= cursor && angle < cursor + sweep) return i;
+    cursor += sweep;
+  }
+  return -1;
+}
+
+canvas.addEventListener('mousemove', e => {
+  const idx = rng_getSliceAt(e.clientX, e.clientY);
+
+  if (idx !== hoveredSlice) {
+    hoveredSlice = idx;
+    rng_drawRing(currentAngles, hoveredSlice);
+    canvas.style.cursor = idx >= 0 ? 'pointer' : 'default';
+  }
+
+  if (idx >= 0) {
+    const count = raw[emotions[idx]][currentPeriod];
+    const pct   = (count / totals[currentPeriod] * 100).toFixed(1);
+    tooltip.innerHTML =
+      `<b>${emotions[idx]}</b><br>${pct}% of NRC-coded instances<br>Count: <b>${count}</b>`;
+    tooltip.style.opacity = '1';
+    tooltip.style.left    = (e.clientX + 14) + 'px';
+    tooltip.style.top     = (e.clientY - 10) + 'px';
+  } else {
+    tooltip.style.opacity = '0';
+  }
+});
+
+canvas.addEventListener('mouseleave', () => {
+  hoveredSlice = -1;
+  tooltip.style.opacity = '0';
+  rng_drawRing(currentAngles);
+});
+
+// ── MORPH ─────────────────────────────────────────────────────────────
+function rng_morph(idx, btn) {
+  if (idx === currentPeriod) return;
+  currentPeriod = idx;
+
+  rng_animateTo(rng_computeAngles(idx));
+
+  const label = document.getElementById('center-label');
+  label.style.opacity = '0';
+  setTimeout(() => {
+    document.getElementById('center-period').textContent = periods[idx];
+    document.getElementById('center-count').innerHTML =
+      totals[idx].toLocaleString() + ' NRC-coded<br>instances';
+    label.style.opacity = '1';
+  }, 320);
+
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────
+rng_resize();
+
+// ══ CNT ══
+const data = [
+  { period: '2023',    count: 7   },
+  { period: 'H1 2024', count: 8   },
+  { period: 'H2 2024', count: 19  },
+  { period: 'H1 2025', count: 110 },
+  { period: 'H2 2025', count: 157 },
+];
+
+const cardsEl = document.getElementById('cards');
+
+data.forEach((d, i) => {
+  const prev = i > 0 ? data[i-1].count : null;
+  const delta = prev ? `+${Math.round((d.count/prev - 1)*100)}%` : null;
+
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = `
+    <span class="card-period">${d.period}</span>
+    <span class="card-number">${d.count}</span>
+    <span class="card-label">posts</span>
+    ${delta ? `<span class="card-delta">${delta}</span>` : '<span class="card-delta" style="opacity:0">—</span>'}
+  `;
+  cardsEl.appendChild(card);
+});
+
+// ══ CONC ══
+
+
+</script>
+</body>
+</html>
